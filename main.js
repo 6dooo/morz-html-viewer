@@ -204,6 +204,29 @@ module.exports = {
       },
     });
 
+    // ---------- 命令：按路径直接打开 ----------
+    ctx.ui.command({
+      id: "open-by-path",
+      name: t("command.openPath", "Open HTML by path", "按路径打开 HTML"),
+      run: async () => {
+        if (typeof ctx.ui.input !== "function") {
+          ctx.ui.notice(
+            t("notice.noInput", "Input dialog is unavailable", "当前版本不支持路径输入框"),
+            { kind: "warning" }
+          );
+          return;
+        }
+        const value = await ctx.ui.input({
+          title: t("path.title", "Open HTML by path", "按路径打开 HTML"),
+          message: t("path.message", "Paste the vault-relative path of an .html / .htm file", "粘贴仓库内 .html / .htm 文件的相对路径"),
+          placeholder: "notes/demo.html",
+          validate: (v) => (v && v.trim() ? null : t("path.empty", "Path cannot be empty", "路径不能为空")),
+        });
+        if (value === null || value === undefined) return;
+        await openPreview(value.trim());
+      },
+    });
+
     // ---------- 文件树右键菜单 ----------
     ctx.ui.fileTreeMenu({
       label: t("menu.preview", "Preview HTML", "预览 HTML"),
