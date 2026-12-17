@@ -19,7 +19,7 @@ morz-html-viewer/
 
 ## 功能入口
 
-- **命令面板**：搜索「预览 HTML 文档 / Preview HTML document」，在选择器中挑选文件。
+- **命令面板**：搜索「预览 HTML 文档 / Preview HTML document」，在选择器中挑选文件；或「按路径打开 HTML / Open HTML by path」，粘贴仓库内相对路径直接打开。
 - **右侧面板**：勾选「HTML 文档」面板，列出仓库内全部 HTML 文件，点击即预览。
 - **文件树右键**：对任意 `.html` / `.htm` 文件右键 → 插件 →「预览 HTML」。
 
