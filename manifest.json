@@ -1,0 +1,22 @@
+{
+  "id": "morz.html-viewer",
+  "name": "HTML Viewer",
+  "nameI18n": {
+    "zh": "HTML 文档预览"
+  },
+  "version": "1.0.0",
+  "description": "Preview .html / .htm documents from the vault in a sandboxed main-area view, with source toggle and file picker.",
+  "descriptionI18n": {
+    "zh": "在沙箱主区域视图中预览仓库内的 .html / .htm 文档，支持源码切换与文件选择器。"
+  },
+  "category": "files",
+  "author": "虑得先生",
+  "sdk": 1,
+  "minAppVersion": "0.3.15",
+  "permissions": [
+    "vault:read",
+    "views",
+    "workspace",
+    "settings"
+  ]
+}
