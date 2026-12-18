@@ -19,15 +19,44 @@ module.exports = {
     let toolbarRef = null;
 
     // ---------- 数据 ----------
-    async function listHtmlFiles() {
+    // 汇总宿主可见的全部文件：附件列表优先，快照兜底（旧宿主/非 Markdown 类型）。
+    async function collectFiles() {
+      const out = new Map();
+      const push = (f) => {
+        if (f && f.path) out.set(f.path, f);
+      };
       try {
-        if (typeof ctx.vault.attachments !== "function") return [];
-        const files = await ctx.vault.attachments();
-        return files.filter((f) => HTML_EXT.includes(String(f.ext || "").toLowerCase()));
+        if (typeof ctx.vault.attachments === "function") {
+          const att = await ctx.vault.attachments();
+          att.forEach(push);
+        }
       } catch (err) {
-        console.warn("[html-viewer] list attachments failed", err);
-        return [];
+        console.warn("[html-viewer] attachments failed", err);
       }
+      try {
+        if (typeof ctx.vault.snapshot === "function") {
+          const snap = await ctx.vault.snapshot();
+          for (const [path] of snap) {
+            if (!out.has(path)) {
+              const parts = path.split("/");
+              const ext = parts[parts.length - 1].split(".").pop();
+              out.set(path, { path, basename: parts[parts.length - 1], ext });
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("[html-viewer] snapshot failed", err);
+      }
+      return [...out.values()];
+    }
+
+    function extOf(f) {
+      return String(f.ext || "").replace(/^\./, "").toLowerCase();
+    }
+
+    async function listHtmlFiles() {
+      const all = await collectFiles();
+      return all.filter((f) => HTML_EXT.includes(extOf(f)));
     }
 
     async function loadPath(path) {
@@ -144,10 +173,18 @@ module.exports = {
       return () => { toolbarRef = null; host.replaceChildren(); };
     }
 
+    const ICON_CODE =
+      '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>' +
+      '<path d="M14 2v6h6"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/>';
+    // 面板按钮位：直接用文字 "HTML" 作为图标
+    const ICON_TEXT =
+      '<text x="12" y="15" text-anchor="middle" font-size="7.5" font-weight="700" ' +
+      'fill="currentColor" font-family="system-ui, sans-serif">HTML</text>';
+
     ctx.views.register({
       id: "html-preview",
       name: t("view.title", "HTML Preview", "HTML 预览"),
-      icon: "file-code",
+      icon: ICON_CODE,
       render(container) {
         viewHost = buildShell(container);
         paint();
@@ -162,19 +199,43 @@ module.exports = {
     ctx.ui.panel({
       id: "html-files",
       name: t("panel.title", "HTML Files", "HTML 文档"),
-      icon: "file-code",
+      icon: ICON_TEXT,
       render: async () => {
         const wrap = document.createElement("div");
         wrap.className = "hv-panel";
         const files = await listHtmlFiles();
         if (!files.length) {
-          wrap.textContent = t("panel.empty", "No HTML files in the vault", "仓库中没有 HTML 文件");
+          // 诊断：列出宿主当前识别到的附件扩展名分布，便于判断 HTML 是否被索引。
+          const diag = document.createElement("div");
+          diag.className = "hv-panel-empty";
+          const all = await collectFiles();
+          const counts = {};
+          all.forEach((f) => {
+            const e = extOf(f) || "?";
+            counts[e] = (counts[e] || 0) + 1;
+          });
+          const summary = Object.entries(counts)
+            .map(([e, n]) => `${e}×${n}`)
+            .join("  ");
+          diag.textContent = t("panel.empty", "No HTML files in the vault", "仓库中没有 HTML 文件");
+          const note = document.createElement("div");
+          note.className = "hv-panel-diag";
+          note.textContent = summary
+            ? `${t("panel.detected", "Detected attachments", "识别到的附件")}：${summary}`
+            : t("panel.none", "No file detected", "未识别到任何文件");
+          wrap.append(diag, note);
           return wrap;
         }
         for (const f of files) {
           const btn = document.createElement("button");
           btn.className = "hv-file-item";
-          btn.textContent = f.basename || f.path;
+          const name = document.createElement("span");
+          name.className = "hv-file-name";
+          name.textContent = f.basename || f.path;
+          const sub = document.createElement("span");
+          sub.className = "hv-file-path";
+          sub.textContent = f.path;
+          btn.append(name, sub);
           btn.title = f.path;
           btn.addEventListener("click", () => void openPreview(f.path));
           wrap.append(btn);
@@ -273,9 +334,13 @@ module.exports = {
       "  font-family:var(--mono-font, monospace); font-size:13px; white-space:pre; }",
       ".hv-empty { margin:auto; opacity:.6; padding:24px; }",
       ".hv-panel { padding:8px; display:flex; flex-direction:column; gap:2px; }",
+      ".hv-panel-empty { opacity:.6; padding:6px 8px; }",
+      ".hv-panel-diag { margin-top:6px; padding:6px 8px; font-size:12px; opacity:.7; line-height:1.6; }",
       ".hv-file-item { display:block; width:100%; text-align:left; border:0; background:none;",
       "  padding:6px 8px; border-radius:6px; cursor:pointer; font:inherit; }",
       ".hv-file-item:hover { background:var(--ui-hover, rgba(128,128,128,.15)); }",
+      ".hv-file-name { display:block; }",
+      ".hv-file-path { display:block; font-size:11px; opacity:.55; }",
       ".hv-btn.active { background:var(--ui-hover, rgba(128,128,128,.15)); }",
     ].join("\n");
     document.head.append(style);
